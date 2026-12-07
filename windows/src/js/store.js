@@ -48,7 +48,7 @@ export async function setSetting(key, value) {
 
 function bookFromRow(row) {
   const [id, title, author, format, ext, fileName, size, added, opened, position, progress, cover, positionUpdated,
-    sha256, missing, modified] = row;
+    sha256, missing, modified, folder] = row;
   let parsed = null;
   try {
     parsed = position ? JSON.parse(position) : null;
@@ -56,7 +56,7 @@ function bookFromRow(row) {
     parsed = null;
   }
   return { id, title, author, format, ext, fileName, size, added, opened, position: parsed, progress, cover, positionUpdated,
-    sha256: sha256 || '', missing: Boolean(missing), modified: modified ?? 0 };
+    sha256: sha256 || '', missing: Boolean(missing), modified: modified ?? 0, folder: folder || '' };
 }
 
 // Bokens id och kontrollsumma (G3). id är ett eget id (UUID) som aldrig ändras, sha256 är SHA-256 av filens
@@ -114,6 +114,43 @@ export async function savePosition(id, position, progress) {
 /** En nyare position från synken. Gäller nästa gång boken öppnas (en öppen bok hoppar inte). */
 export async function applySyncedPosition(id, position, updated) {
   await write('book_synced_position', [JSON.stringify(position), updated, id]);
+}
+
+// Mappar (indelningssystemet, önskemål 2026-12-07): träd av mappar (Reta30 > DK1 > Uppgift 1), varje bok i
+// noll eller en mapp (books.folder är mappens id eller tom sträng för Alla böcker). Mappar synkas inte.
+
+export async function listFolders() {
+  const rows = await read('folders_list');
+  return rows.map(([id, parent, name, position, created, updated]) =>
+    ({ id, parent: parent || '', name, position, created, updated }));
+}
+
+export async function addFolder({ parent = '', name, position = 0 } = {}) {
+  const time = now();
+  const id = crypto.randomUUID().toLowerCase();
+  await write('folder_add', [id, parent || '', name, position, time, time]);
+  return { id, parent: parent || '', name, position, created: time, updated: time };
+}
+
+export async function renameFolder(id, name) {
+  await write('folder_rename', [name, now(), id]);
+}
+
+/** Flyttar mappen under en annan förälder (eller till roten med parent = ''). */
+export async function moveFolder(id, parent, position = 0) {
+  await write('folder_set_parent', [parent || '', position, now(), id]);
+}
+
+/** Tar bort mappen. Mappens böcker flyttas till parent (eller roten), och dess undermappar
+ *  flyttas också till parent, så att inget innehåll försvinner. */
+export async function deleteFolder(id, parent = '') {
+  await write('books_move_from_folder', [parent || '', id]);
+  await write('folder_reparent_children', [parent || '', now(), id]);
+  await write('folder_delete', [id]);
+}
+
+export async function moveBookToFolder(bookId, folderId) {
+  await write('book_move_to_folder', [folderId || '', bookId]);
 }
 
 // Markeringar, anteckningar och bokmärken (W1). Samma tabeller och fält som markeringar.sqlite på iPaden

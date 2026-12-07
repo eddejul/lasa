@@ -3,7 +3,7 @@
 import { renderAbout } from './about.js';
 import { checkDictionary, dictionary } from './context.js';
 import { onOpenFiles, pendingRead, pendingTake } from './backend.js';
-import { ACCEPT_ATTRIBUTE, importFiles, renderLibrary } from './library.js';
+import { ACCEPT_ATTRIBUTE, importFiles, renderLibrary, selectedFolder } from './library.js';
 import { setAboutHandler } from './popup.js';
 import { closeReader, isReaderOpen, openReader } from './reader.js';
 import { renderSavedWords } from './savedwords.js';
@@ -25,14 +25,18 @@ const TABS = [
 let currentTab = null;
 
 // Ett enda filval för hela appen: knappen Lägg till böcker och Ctrl och O.
+let pendingFolder = '';
 const fileInput = el('input', { type: 'file', multiple: true, accept: ACCEPT_ATTRIBUTE, hidden: true, dataset: { testid: 'file-input' } });
 fileInput.addEventListener('change', async () => {
   const files = [...fileInput.files];
+  const folder = pendingFolder;
+  pendingFolder = '';
   fileInput.value = '';
-  if (await importFiles(files) && currentTab === 'library') showTab('library');
+  if (await importFiles(files, { folder }) && currentTab === 'library') showTab('library');
 });
 
-function chooseFiles() {
+function chooseFiles(folder = '') {
+  pendingFolder = folder || '';
   fileInput.click();
 }
 
@@ -50,10 +54,10 @@ async function showTab(tab) {
     wishButton(),
     el('button', { class: 'toolbar-button', onclick: () => showShortcuts(), title: 'Tangentbordsgenvägar (?)',
       'aria-label': 'Tangentbordsgenvägar', dataset: { testid: 'shortcuts-button' } }, '?'),
-    tab === 'library' ? el('button', { class: 'button primary', onclick: chooseFiles, title: 'Lägg till böcker (Ctrl och O)',
+    tab === 'library' ? el('button', { class: 'button primary', onclick: () => chooseFiles(), title: 'Lägg till böcker (Ctrl och O)',
       dataset: { testid: 'add-books' } }, 'Lägg till böcker') : null);
   replace(app, header, content);
-  if (tab === 'library') await renderLibrary(content, { onOpen: openBook });
+  if (tab === 'library') await renderLibrary(content, { onOpen: openBook, onAdd: (folder) => chooseFiles(folder) });
   else if (tab === 'saved') await renderSavedWords(content);
   else if (tab === 'settings') await renderSettings(content);
   else await renderAbout(content);
@@ -128,7 +132,9 @@ function setUpDrop() {
     event.preventDefault();
     depth = 0;
     overlay.hidden = true;
-    const added = await importFiles([...event.dataTransfer.files]);
+    // Drar man in filer i biblioteket när en mapp är vald, hamnar böckerna där.
+    const folder = currentTab === 'library' ? selectedFolder() : '';
+    const added = await importFiles([...event.dataTransfer.files], { folder });
     if (added && currentTab === 'library') showTab('library');
   });
 }
@@ -168,7 +174,7 @@ export function handleAppKey(event) {
   }
   if (ctrl && !event.altKey && key.toLowerCase() === 'o') {
     event.preventDefault();
-    chooseFiles();
+    chooseFiles(currentTab === 'library' ? selectedFolder() : '');
     return;
   }
   // Ctrl och F och Ctrl och G sköts av läsaren. Utanför den gör de ingenting (inte webbvyns egen sökning).

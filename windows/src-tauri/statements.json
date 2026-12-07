@@ -148,7 +148,16 @@
         "  name TEXT NOT NULL,",
         "  json TEXT NOT NULL,",
         "  updated REAL NOT NULL",
-        ");"
+        ");",
+        "CREATE TABLE IF NOT EXISTS folders (",
+        "  id TEXT PRIMARY KEY,",
+        "  parent TEXT NOT NULL DEFAULT '',",
+        "  name TEXT NOT NULL,",
+        "  position REAL NOT NULL DEFAULT 0,",
+        "  created REAL NOT NULL,",
+        "  updated REAL NOT NULL",
+        ");",
+        "CREATE INDEX IF NOT EXISTS folders_parent ON folders (parent, position);"
       ],
       "columns": {
         "books": [
@@ -171,6 +180,10 @@
           [
             "modified",
             "INTEGER NOT NULL DEFAULT 0"
+          ],
+          [
+            "folder",
+            "TEXT NOT NULL DEFAULT ''"
           ]
         ],
         "question_answers": [
@@ -230,11 +243,15 @@
     ],
     "books_list": [
       "bibliotek",
-      "SELECT id, title, author, format, ext, file_name, size, added, opened, position, progress, cover, position_updated, sha256, missing, modified FROM books WHERE missing = 0 ORDER BY CASE WHEN opened > 0 THEN opened ELSE added END DESC"
+      "SELECT id, title, author, format, ext, file_name, size, added, opened, position, progress, cover, position_updated, sha256, missing, modified, folder FROM books WHERE missing = 0 ORDER BY CASE WHEN opened > 0 THEN opened ELSE added END DESC"
     ],
     "book_get": [
       "bibliotek",
-      "SELECT id, title, author, format, ext, file_name, size, added, opened, position, progress, cover, position_updated, sha256, missing, modified FROM books WHERE id = ?"
+      "SELECT id, title, author, format, ext, file_name, size, added, opened, position, progress, cover, position_updated, sha256, missing, modified, folder FROM books WHERE id = ?"
+    ],
+    "folders_list": [
+      "bibliotek",
+      "SELECT id, parent, name, position, created, updated FROM folders ORDER BY position, created"
     ],
     "highlights_of_book": [
       "bibliotek",
@@ -266,7 +283,7 @@
     ],
     "books_registry": [
       "bibliotek",
-      "SELECT id, title, author, format, ext, file_name, size, added, opened, position, progress, cover, position_updated, sha256, missing, modified FROM books"
+      "SELECT id, title, author, format, ext, file_name, size, added, opened, position, progress, cover, position_updated, sha256, missing, modified, folder FROM books"
     ],
     "question_answers_of_book": [
       "bibliotek",
@@ -397,6 +414,34 @@
     "question_file_delete": [
       "bibliotek",
       "DELETE FROM question_files WHERE book = ?"
+    ],
+    "folder_add": [
+      "bibliotek",
+      "INSERT INTO folders (id, parent, name, position, created, updated) VALUES (?, ?, ?, ?, ?, ?)"
+    ],
+    "folder_rename": [
+      "bibliotek",
+      "UPDATE folders SET name = ?, updated = ? WHERE id = ?"
+    ],
+    "folder_set_parent": [
+      "bibliotek",
+      "UPDATE folders SET parent = ?, position = ?, updated = ? WHERE id = ?"
+    ],
+    "folder_delete": [
+      "bibliotek",
+      "DELETE FROM folders WHERE id = ?"
+    ],
+    "folder_reparent_children": [
+      "bibliotek",
+      "UPDATE folders SET parent = ?, updated = ? WHERE parent = ?"
+    ],
+    "book_move_to_folder": [
+      "bibliotek",
+      "UPDATE books SET folder = ? WHERE id = ?"
+    ],
+    "books_move_from_folder": [
+      "bibliotek",
+      "UPDATE books SET folder = ? WHERE folder = ?"
     ]
   }
 }
