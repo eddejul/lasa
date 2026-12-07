@@ -229,6 +229,28 @@ def run_claude(program, prompt, session, logfile, limit):
         return process.returncode, None
 
 
+LOGGED_OUT = ("Claude Code på datorn är inte inloggat, så önskemålet kunde inte göras. Be Claude i "
+              "desktopappen logga in Claude Code igen, och tryck sedan Försök igen här.")
+
+
+def explain_error(text, logfile):
+    """Felet som Edvin ser. Ett inloggningsfel blir en mening om vad han kan göra. Loggen läses bara när
+    Claude inte gav något svar alls (då står felet där)."""
+    seen = text
+    if not seen:
+        try:
+            with open(logfile, encoding="utf-8", errors="replace") as file:
+                seen = file.read()[-2000:]
+        except OSError:
+            seen = ""
+    seen = seen.lower()
+    markers = ("failed to authenticate", "oauth access token is invalid", "invalid api key", "run /login",
+               "not logged in")
+    if any(marker in seen for marker in markers):
+        return LOGGED_OUT
+    return text[:2000]
+
+
 def when(millis):
     return datetime.datetime.fromtimestamp(int(millis) / 1000).strftime("%Y-%m-%d %H:%M")
 
@@ -292,7 +314,8 @@ def process(inbox, wish, args):
     if code is None:
         fields.update(status="fel", svar=f"Claude arbetade längre än {args.tidsgrans // 60} minuter och stoppades.")
     elif answer is None or answer.get("is_error") or code != 0:
-        fields.update(status="fel", svar=text[:2000] or f"Claude avslutade med fel (kod {code}). Loggen: logg\\{wid}.txt.")
+        fields.update(status="fel", svar=explain_error(text, logfile)
+                      or f"Claude avslutade med fel (kod {code}). Loggen: logg\\{wid}.txt.")
     elif text.upper().startswith("FRÅGA:"):
         fields.update(status="fråga", svar=text[len("FRÅGA:"):].strip()[:2000])
     else:

@@ -36,6 +36,10 @@ FAKE = textwrap.dedent('''
     wish = prompt.split("<<<")[-1].split(">>>")[0].strip()
     if "SOV" in wish:
         time.sleep(60)
+    if "UTLOGGAD" in wish:
+        print(json.dumps({"type": "result", "is_error": True, "session_id": new_session,
+                          "result": "Failed to authenticate. API Error: 401 OAuth access token is invalid."}))
+        sys.exit(1)
     if "FEL" in wish:
         print(json.dumps({"type": "result", "is_error": True, "result": "Det gick inte.", "session_id": new_session}))
         sys.exit(1)
@@ -168,6 +172,14 @@ class KorTest(Base):
         wish = self.read(wid)
         self.assertEqual(wish["status"], "fel")
         self.assertEqual(wish["svar"], "Det gick inte.")
+
+    def test_utloggad(self):
+        wid = self.wish("UTLOGGAD")
+        self.run_kor()
+        wish = self.read(wid)
+        self.assertEqual(wish["status"], "fel")
+        self.assertIn("inte inloggat", wish["svar"])
+        self.assertIn("Försök igen", wish["svar"])
 
     def test_tidsgrans(self):
         wid = self.wish("SOV länge")
