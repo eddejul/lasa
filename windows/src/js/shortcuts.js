@@ -44,6 +44,7 @@ export const SHORTCUTS = [
   ['Slå upp ett ord', 'Dubbelklicka eller högerklicka på ordet'],
   ['Zooma (PDF)', 'Ctrl och plus eller minus, Ctrl och mushjulet, Ctrl och 0 återställer'],
   ['Byt tema', 'T (vitt, sepia, mörkt, följ systemet)'],
+  ['Önskemål om Sensus till Claude', 'Ö'],
   ['Lägg till böcker', 'Ctrl och O'],
   ['Helskärm', 'F11'],
   ['Stäng en ruta, eller tillbaka till biblioteket', 'Esc'],

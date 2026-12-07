@@ -35,6 +35,13 @@ Pusha inte flera orelaterade ändringar i samma commit. Varje runda tar flera mi
 10. Gör sökbar (P1): `tools/ocr/sokbar_pdf.py` följer med appen som resurs (`ocr/sokbar_pdf.py`), Rust-delens `ocr_*` startar det med Python utan konsolfönster och `windows/src/js/ocr.js` är knappen och förloppet. Textlagret skrivs som egen innehållsström (Tm och Tz per ord, vågrätt, mellanslaget i ordets ruta): `insert_text` med `morph` eller lutande textmatris gav hopslagna ord i pdf.js. Prova med `tools/ocr/test_sokbar.py` och `windows/tests/e2e_ocr.py` (port 8967, riktig Tesseract).
 11. Namnet är Sensus i fönstret och texterna, men `productName` ("Läsa"), `identifier` (`se.edvin.lasa`) och datamappen är oförändrade, så att installationen ersätter den gamla. Byt inte `productName` utan Edvins ja, det kan ge en andra installation.
 12. Frågor i marginalen (K6) och AI-frågorna (K6b, `docs/AI-FRAGOR.md`): logiken i `windows/src/js/aiquestions.js` (frågan, Jämförs fråga, schemana, kontrollen, id:t och delningen, `windows/tests/aiquestions.test.mjs` läser fixturen `tools/simtest/ai-fragor/fixtur-1.json`), resten i `questions.js` (texten, kön med ett anrop åt gången, prickarna, rutan, panelen Frågor, raderna före och efter kapitlet). Läsarna ger kapitlen och texten (`questionChapters`, `questionText`) och ritar prickarna (`getDots`). Tabellerna `question_answers`, `ai_questions` och `question_files` i bibliotek.sqlite. Av och på i Visning och Aa. Provas med `windows/tests/e2e_aifragor.py` (port 8970, Gemini besvaras av testet).
+13. Önskemål (Edvin 7 dec 2026): knappen och rutan i `windows/src/js/wishes.js`, filerna i
+   `Dokument\Sensus önskemål` (en `<id>.json` per önskemål) via Rust-delens `wish_send`, `wish_list` och
+   `wish_retry`, som startar skriptet i `koppling.json` (aldrig något som gränssnittet anger).
+   `tools/onskemal/kor.py` kör ett önskemål i taget med `claude -p` i en egen arbetskopia
+   (`lasa-onskemal`, grenen `onskemal-<id>` från `origin/main`) och skriver läget i filen. Claudes regler
+   för de körningarna står i `tools/onskemal/INSTRUKTION.md`. Provas med `tools/onskemal/test_kor.py`
+   (låtsas-Claude, ett eget repo med egen origin) och `windows/tests/e2e_onskemal.py` (port 8972).
 
 ## Projektet
 

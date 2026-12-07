@@ -853,6 +853,181 @@ fn ocr_discard(jobs: State<'_, OcrJobs>, job: String) -> Result<(), String> {
     Ok(())
 }
 
+// Önskemål till Claude (../src/js/wishes.js, Edvin 7 dec 2026): en fil per önskemål, <id>.json där id är
+// millisekunder, i Dokument\Sensus önskemål. Skicka startar skriptet som kopplingen pekar på (koppling.json i
+// samma mapp: { "python": ..., "skript": ...\tools\onskemal\kor.py }). Skriptet kör Claude i bakgrunden och
+// skriver läget i önskemålets fil. Gränssnittet kan bara skicka text: programmet läses ur kopplingen.
+
+const WISH_FOLDER: &str = "Sensus önskemål";
+const WISH_LINK: &str = "koppling.json";
+const WISH_MAX_CHARS: usize = 20_000;
+
+fn wish_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    let documents = app.path().document_dir().map_err(|error| error.to_string())?;
+    let dir = documents.join(WISH_FOLDER);
+    fs::create_dir_all(&dir).map_err(|error| format!("Mappen {WISH_FOLDER} kunde inte skapas: {error}"))?;
+    Ok(dir)
+}
+
+/// Bara id som Sensus själv ger: siffror.
+fn wish_id_ok(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 20 && id.bytes().all(|byte| byte.is_ascii_digit())
+}
+
+fn unix_millis() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+fn wish_read(path: &Path) -> Option<Value> {
+    let text = fs::read_to_string(path).ok()?;
+    let value: Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()?;
+    if value.is_object() {
+        Some(value)
+    } else {
+        None
+    }
+}
+
+fn wish_save(path: &Path, wish: &Value) -> Result<(), String> {
+    let text = serde_json::to_string_pretty(wish).map_err(|error| error.to_string())?;
+    write_atomic(path, text.as_bytes())
+}
+
+/// Python och skriptet ur koppling.json, eller None när kopplingen saknas eller skriptet inte finns.
+fn wish_link(dir: &Path) -> Option<(String, PathBuf)> {
+    let link = wish_read(&dir.join(WISH_LINK))?;
+    let script = PathBuf::from(link.get("skript")?.as_str()?.trim());
+    if !script.is_file() {
+        return None;
+    }
+    let python = python_program(link.get("python").and_then(Value::as_str).unwrap_or(""));
+    Some((python, script))
+}
+
+/// Startar skriptet utan fönster, och det lever vidare när Sensus stängs. Ok(false) utan koppling.
+/// Kör skriptet redan tar det nya önskemålet när det är klart med det förra.
+fn wish_start(dir: &Path) -> Result<bool, String> {
+    let (python, script) = match wish_link(dir) {
+        Some(link) => link,
+        None => return Ok(false),
+    };
+    let mut command = hidden_command(&python);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        // CREATE_NO_WINDOW och CREATE_NEW_PROCESS_GROUP.
+        command.creation_flags(0x0800_0000 | 0x0000_0200);
+    }
+    if let Some(folder) = script.parent() {
+        command.current_dir(folder);
+    }
+    command
+        .arg(&script)
+        .arg("--inkorg")
+        .arg(dir)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map(|_| true)
+        .map_err(|error| format!("{python} gick inte att starta ({error})"))
+}
+
+fn wish_started(id: &str, started: Result<bool, String>) -> Value {
+    match started {
+        Ok(started) => serde_json::json!({ "id": id, "startad": started }),
+        Err(error) => serde_json::json!({ "id": id, "startad": false, "fel": error }),
+    }
+}
+
+/// Sparar ett önskemål (eller ett svar på Claudes fråga, reply_to) och startar Claude.
+#[tauri::command(async)]
+fn wish_send(app: AppHandle, text: String, reply_to: Option<String>) -> Result<Value, String> {
+    let text = text.trim().to_string();
+    if text.is_empty() {
+        return Err("Skriv önskemålet först.".to_string());
+    }
+    if text.chars().count() > WISH_MAX_CHARS {
+        return Err(format!("Önskemålet är för långt (högst {WISH_MAX_CHARS} tecken)."));
+    }
+    let reply_to = reply_to.map(|id| id.trim().to_string()).filter(|id| !id.is_empty());
+    if let Some(original) = &reply_to {
+        if !wish_id_ok(original) {
+            return Err("Önskemålet som svaret gäller finns inte.".to_string());
+        }
+    }
+    let dir = wish_dir(&app)?;
+    let mut millis = unix_millis();
+    while dir.join(format!("{millis}.json")).exists() {
+        millis += 1;
+    }
+    let id = millis.to_string();
+    let wish = serde_json::json!({
+        "id": id, "skapad": millis, "uppdaterad": millis, "status": "skickad", "text": text, "svar_pa": reply_to
+    });
+    wish_save(&dir.join(format!("{id}.json")), &wish)?;
+    // Frågan som besvaras är inte längre öppen.
+    if let Some(original) = &reply_to {
+        let path = dir.join(format!("{original}.json"));
+        if let Some(mut value) = wish_read(&path) {
+            if let Some(object) = value.as_object_mut() {
+                if object.get("status").and_then(Value::as_str) == Some("fråga") {
+                    object.insert("status".to_string(), Value::from("besvarad"));
+                    object.insert("uppdaterad".to_string(), Value::from(millis));
+                    wish_save(&path, &value)?;
+                }
+            }
+        }
+    }
+    Ok(wish_started(&id, wish_start(&dir)))
+}
+
+/// Alla önskemål (osorterade), om Sensus är kopplat till Claude och mappen.
+#[tauri::command(async)]
+fn wish_list(app: AppHandle) -> Result<Value, String> {
+    let dir = wish_dir(&app)?;
+    let mut wishes = Vec::new();
+    let entries = fs::read_dir(&dir).map_err(|error| error.to_string())?;
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let id = match name.strip_suffix(".json") {
+            Some(id) => id.to_string(),
+            None => continue,
+        };
+        if !wish_id_ok(&id) {
+            continue;
+        }
+        if let Some(value) = wish_read(&entry.path()) {
+            wishes.push(value);
+        }
+    }
+    Ok(serde_json::json!({ "kopplad": wish_link(&dir).is_some(), "mapp": plain(&dir), "onskemal": wishes }))
+}
+
+/// Ett önskemål som inte gick (status fel) skickas igen.
+#[tauri::command(async)]
+fn wish_retry(app: AppHandle, id: String) -> Result<Value, String> {
+    if !wish_id_ok(&id) {
+        return Err("Önskemålet finns inte.".to_string());
+    }
+    let dir = wish_dir(&app)?;
+    let path = dir.join(format!("{id}.json"));
+    let mut value = wish_read(&path).ok_or_else(|| "Önskemålet finns inte.".to_string())?;
+    if let Some(object) = value.as_object_mut() {
+        if object.get("status").and_then(Value::as_str) != Some("fel") {
+            return Err("Bara ett önskemål som inte gick kan skickas igen.".to_string());
+        }
+        object.insert("status".to_string(), Value::from("skickad"));
+        object.insert("uppdaterad".to_string(), Value::from(unix_millis()));
+        object.remove("svar");
+    }
+    wish_save(&path, &value)?;
+    Ok(wish_started(&id, wish_start(&dir)))
+}
+
 fn open_dictionary(app: &tauri::App) -> Result<Mutex<Connection>, String> {
     let path = app
         .path()
@@ -1065,7 +1240,10 @@ fn main() {
             sync_list,
             sync_read,
             sync_write,
-            sync_set_aside
+            sync_set_aside,
+            wish_send,
+            wish_list,
+            wish_retry
         ])
         .run(tauri::generate_context!())
         .expect("Sensus kunde inte starta");

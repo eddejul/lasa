@@ -13,6 +13,7 @@ import { getBook, openStore, settings } from './store.js';
 import { syncSoon, syncState } from './sync.js';
 import { applyTheme, cycleTheme } from './theme.js';
 import { el, replace, toast } from './ui.js';
+import { openWishes, wishButton } from './wishes.js';
 
 const app = document.getElementById('app');
 const TABS = [
@@ -46,6 +47,7 @@ async function showTab(tab) {
       class: `tab${item.id === tab ? ' selected' : ''}`, onclick: () => showTab(item.id), dataset: { testid: `tab-${item.id}` },
     }, item.title))),
     el('div', { class: 'toolbar-spacer' }),
+    wishButton(),
     el('button', { class: 'toolbar-button', onclick: () => showShortcuts(), title: 'Tangentbordsgenvägar (?)',
       'aria-label': 'Tangentbordsgenvägar', dataset: { testid: 'shortcuts-button' } }, '?'),
     tab === 'library' ? el('button', { class: 'button primary', onclick: chooseFiles, title: 'Lägg till böcker (Ctrl och O)',
@@ -184,6 +186,9 @@ export function handleAppKey(event) {
   } else if (key === 't' || key === 'T') {
     event.preventDefault();
     cycleTheme().then((title) => toast(`Tema: ${title}`, 2));
+  } else if (key === 'ö' || key === 'Ö') {
+    event.preventDefault();
+    openWishes();
   }
 }
 

@@ -18,6 +18,7 @@ import { contentId, markOpened, savePosition, setSetting, settings } from './sto
 import { syncSoon } from './sync.js';
 import { THEMES, applyTheme, resolvedTheme, setThemeListener } from './theme.js';
 import { el, promptDialog, replace, toast } from './ui.js';
+import { wishButton } from './wishes.js';
 
 let active = null;
 
@@ -68,7 +69,8 @@ export async function openReader(container, book, { onBack, onSavedWords, onAbou
       bookmarkButton,
       el('button', { class: 'toolbar-button', onclick: () => togglePanel('theme'), dataset: { testid: 'theme-button' } }, 'Tema'),
       el('button', { class: 'toolbar-button', onclick: () => onSavedWords() }, 'Sparade ord'),
-      el('button', { class: 'toolbar-button', onclick: () => onAbout() }, 'Om ordboken')));
+      el('button', { class: 'toolbar-button', onclick: () => onAbout() }, 'Om ordboken'),
+      wishButton()));
 
   const arrows = [
     el('button', { class: 'page-arrow left', 'aria-label': 'Föregående sida', onclick: () => turn(-1) }, '‹'),

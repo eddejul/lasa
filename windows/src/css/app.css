@@ -408,6 +408,32 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 
 .modal-content { overflow: auto; min-height: 0; padding-top: 4px; }
 
+/* Önskemål till Claude (wishes.js). Pricken på knappen: Claude har svarat eller frågar något. */
+.wish-button { position: relative; }
+.wish-button.has-news::after { content: ''; position: absolute; top: 5px; right: 4px; width: 7px; height: 7px;
+  border-radius: 50%; background: var(--accent); }
+.wish-panel { width: min(640px, 100%); }
+.wish-input { width: 100%; padding: 10px 12px; font: inherit; line-height: 1.45; border-radius: 10px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text); resize: vertical; }
+.wish-input.small { padding: 8px 10px; }
+.wish-actions { display: flex; align-items: flex-start; gap: 12px; margin: 8px 0 4px; }
+.wish-actions .button { flex: none; }
+.wish-note { flex: 1; margin: 2px 0 0; font-size: 13px; line-height: 1.4; }
+.wish-list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.wish { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+.wish.is-new { border-color: var(--accent); }
+.wish-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: 12px; }
+.wish-status { font-weight: 600; color: var(--muted); }
+.wish.status-klar .wish-status, .wish.status-fråga .wish-status { color: var(--accent); }
+.wish.status-fel .wish-status { color: var(--danger); }
+.wish-text { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.4;
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.wish-answer { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); }
+.wish-answer p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.4; }
+.wish-from { font-size: 12px; font-weight: 600; color: var(--muted); }
+.wish-reply { display: flex; gap: 8px; align-items: flex-end; margin-top: 8px; }
+.wish .link-button { margin-top: 6px; }
+
 .dialog {
   background: var(--surface);
   border-radius: 14px;

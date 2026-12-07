@@ -319,6 +319,85 @@ class Backend:
             return None
         raise KeyError(command)
 
+    # Önskemål till Claude (wishes.js): samma filer som Rust-delens wish_* (en <id>.json per önskemål), här i
+    # datamappen under "Sensus önskemål". Inget program startas. Finns koppling.json i mappen räknas Sensus som
+    # kopplat, och varje start skrivs som en rad i startade.txt, så att testet ser att Claude hade startats.
+    WISH_FOLDER = "Sensus önskemål"
+
+    def wish_dir(self):
+        folder = os.path.join(self.data, self.WISH_FOLDER)
+        os.makedirs(folder, exist_ok=True)
+        return folder
+
+    @staticmethod
+    def wish_id_ok(wid):
+        return isinstance(wid, str) and 0 < len(wid) <= 20 and wid.isascii() and wid.isdigit()
+
+    @staticmethod
+    def wish_read(path):
+        try:
+            with open(path, encoding="utf-8-sig") as file:
+                value = json.load(file)
+        except (OSError, ValueError):
+            return None
+        return value if isinstance(value, dict) else None
+
+    def wish_save(self, path, value):
+        self.write_atomic(path, json.dumps(value, ensure_ascii=False, indent=2).encode("utf-8"))
+
+    def wish_start(self, folder, wid):
+        if not os.path.isfile(os.path.join(folder, "koppling.json")):
+            return {"id": wid, "startad": False}
+        with open(os.path.join(folder, "startade.txt"), "a", encoding="utf-8") as file:
+            file.write(f"{wid}\n")
+        return {"id": wid, "startad": True}
+
+    def wish(self, command, args):
+        folder = self.wish_dir()
+        if command == "wish_list":
+            wishes = []
+            for name in os.listdir(folder):
+                if name.endswith(".json") and self.wish_id_ok(name[:-5]):
+                    value = self.wish_read(os.path.join(folder, name))
+                    if value is not None:
+                        wishes.append(value)
+            return {"kopplad": os.path.isfile(os.path.join(folder, "koppling.json")), "mapp": folder, "onskemal": wishes}
+        if command == "wish_send":
+            text = str(args.get("text") or "").strip()
+            if not text:
+                raise ValueError("Skriv önskemålet först.")
+            if len(text) > 20000:
+                raise ValueError("Önskemålet är för långt (högst 20000 tecken).")
+            reply_to = str(args.get("replyTo") or "").strip() or None
+            if reply_to is not None and not self.wish_id_ok(reply_to):
+                raise ValueError("Önskemålet som svaret gäller finns inte.")
+            millis = int(time.time() * 1000)
+            while os.path.exists(os.path.join(folder, f"{millis}.json")):
+                millis += 1
+            wid = str(millis)
+            self.wish_save(os.path.join(folder, f"{wid}.json"), {"id": wid, "skapad": millis, "uppdaterad": millis,
+                                                                 "status": "skickad", "text": text, "svar_pa": reply_to})
+            if reply_to:
+                path = os.path.join(folder, f"{reply_to}.json")
+                original = self.wish_read(path)
+                if original and original.get("status") == "fråga":
+                    original.update(status="besvarad", uppdaterad=millis)
+                    self.wish_save(path, original)
+            return self.wish_start(folder, wid)
+        if command == "wish_retry":
+            wid = str(args.get("id") or "")
+            path = os.path.join(folder, f"{wid}.json")
+            wish = self.wish_read(path) if self.wish_id_ok(wid) else None
+            if wish is None:
+                raise ValueError("Önskemålet finns inte.")
+            if wish.get("status") != "fel":
+                raise ValueError("Bara ett önskemål som inte gick kan skickas igen.")
+            wish.update(status="skickad", uppdaterad=int(time.time() * 1000))
+            wish.pop("svar", None)
+            self.wish_save(path, wish)
+            return self.wish_start(folder, wid)
+        raise KeyError(command)
+
     def handle(self, command, args, body, headers):
         with self.lock:
             if command == "dict_query":
@@ -390,6 +469,8 @@ class Backend:
                 return self.ocr(command, args)
             if command.startswith("sync_"):
                 return self.sync(command, args)
+            if command.startswith("wish_"):
+                return self.wish(command, args)
             if command == "open_url":
                 with open(os.path.join(self.data, "opened_urls.txt"), "a", encoding="utf-8") as file:
                     file.write(args["url"] + "\n")

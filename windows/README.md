@@ -89,6 +89,16 @@ Läsa behöver Microsoft Edge WebView2, som redan finns i Windows 11. Saknas den
   ligger i datamappen under `OCR` medan de behövs och tas bort direkt, och mappen töms när appen startar.
 * **Tangentbordet:** ? visar alla genvägar. F11 helskärm, Ctrl och G gå till sida (i EPUB en plats eller
   procent). Webbläsarens egna tangenter (F5, Ctrl och R, Ctrl och P) gör ingenting.
+* **Önskemål** (Edvin 7 dec 2026): knappen i verktygsraden, i biblioteket och i läsaren, eller Ö, öppnar en
+  anteckningsruta för ändringar i Sensus. Skicka till Claude (eller Ctrl och Enter) sparar önskemålet som en
+  fil i `Dokument\Sensus önskemål` och startar Claude Code i bakgrunden på datorn, som gör ändringen, provkör
+  den, lägger in den i `main` och lägger en ny installationsfil i Hämtade filer
+  (`Sensus-windows-onskemal-<id>-setup.exe`). Rutan visar läget för varje önskemål (Skickat, Claude arbetar,
+  Klart, Fråga till dig, Gick inte) och Claudes svar. Frågar Claude något besvaras det i rutan, och svaret
+  fortsätter i samma Claude-session. Knappen får en prick när något är klart, gick fel eller väntar på svar.
+  Kopplingen till Claude är filen `koppling.json` i samma mapp (`python` och `skript`, sökvägen till
+  `tools/onskemal/kor.py` i en egen arbetskopia av repot). Utan den sparas önskemålen men inget startas.
+  Instruktionen till Claude ligger i `tools/onskemal/INSTRUKTION.md`, loggarna i mappens `logg\`.
 
 ### Ordfunktionen
 
