@@ -208,34 +208,57 @@ export async function openReader(container, book, { onBack, onSavedWords, onAbou
       reader.goToFraction(1);
     }
   };
-  // Ett hack i mushjulet bläddrar en sida. Pekplattans små rörelser samlas ihop, och efter en bläddring
-  // väntar hjulet en stund så att en lång rörelse inte bläddrar många sidor.
+  // Mushjul och pekplatta: en rörelse bläddrar högst en sida. En rörelse (gest) är hjulhändelser med
+  // mindre än WHEEL_GAP ms mellanrum, så pekplattans efterglidning hör till samma rörelse som fingrarna.
+  // En sida som är större än fönstret rullar som vanligt, och rörelsen som rullade ner till sidans slut
+  // bläddrar aldrig: man ser slutet och bläddrar med en ny rörelse (Edvin 2026-12-07, sidan hoppade till
+  // nästa sida när pekplattan rullat ner till slutet). Resten av en rörelse som har bläddrat stoppas, så
+  // att efterglidningen inte rullar vidare på den nya sidan.
+  const WHEEL_GAP = 300;
+  const WHEEL_TURN = 50; // sidan ryms i fönstret (eller EPUB): en liten rörelse bläddrar
+  const WHEEL_TURN_EDGE = 100; // sidan rullas och är i kanten: en tydligare rörelse bläddrar
   let wheelSum = 0;
-  let wheelBlockedUntil = 0;
+  let wheelLast = -Infinity;
+  let wheelMay = false; // rörelsen började i kanten (eller där sidan inte rullar) och får bläddra
+  let wheelTurned = false; // rörelsen har redan bläddrat
+  let zoomBlockedUntil = 0;
   const onWheel = (event) => {
     if (event.ctrlKey) {
       event.preventDefault();
-      if (reader.zoomStep && Math.abs(event.deltaY) > 0 && performance.now() >= wheelBlockedUntil) {
-        wheelBlockedUntil = performance.now() + 200;
+      if (reader.zoomStep && Math.abs(event.deltaY) > 0 && performance.now() >= zoomBlockedUntil) {
+        zoomBlockedUntil = performance.now() + 200;
         zoom(event.deltaY < 0 ? 1 : -1);
       }
       return;
     }
     if (!panel.hidden && panel.contains(event.target)) return;
     const delta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
-    // En sida som är större än fönstret rullar som vanligt, och bläddrar först när den är i kanten.
-    if (reader.scrollMode && !reader.atEdge(Math.sign(delta))) {
+    const now = performance.now();
+    if (now - wheelLast > WHEEL_GAP) {
       wheelSum = 0;
+      wheelMay = true;
+      wheelTurned = false;
+    }
+    wheelLast = now;
+    const direction = Math.sign(delta);
+    if (wheelTurned) {
+      event.preventDefault();
+      return;
+    }
+    if (!direction) return;
+    if (reader.scrollMode && !reader.atEdge(direction)) {
+      // Sidan rullar. Når den kanten under samma rörelse bläddrar rörelsen inte.
+      wheelSum = 0;
+      wheelMay = false;
       return;
     }
     event.preventDefault();
-    const now = performance.now();
-    if (now < wheelBlockedUntil) return;
+    if (!wheelMay) return;
+    if (wheelSum && Math.sign(wheelSum) !== direction) wheelSum = 0;
     wheelSum += event.deltaMode === 1 ? delta * 40 : delta;
-    if (Math.abs(wheelSum) >= 50) {
-      const direction = Math.sign(wheelSum);
+    if (Math.abs(wheelSum) >= (reader.scrollMode ? WHEEL_TURN_EDGE : WHEEL_TURN)) {
       wheelSum = 0;
-      wheelBlockedUntil = now + (reader.scrollMode ? 600 : 300);
+      wheelTurned = true;
       turn(direction, { atEnd: direction < 0 });
     }
   };

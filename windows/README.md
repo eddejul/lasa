@@ -51,7 +51,9 @@ Läsa behöver Microsoft Edge WebView2, som redan finns i Windows 11. Saknas den
   läspositionen fungerar i båda lägena. Valet gäller alla böcker.
 * **PDF, Visning:** Automatiskt (standard) visar hela sidan, och uppslag, om texten blir läsbar. På en
   bärbar dator med 150 procents skalning blir en hel A4-sida för liten, och då visas en sida i läsbar
-  storlek som du rullar i. Nedåtpil, mellanslag och mushjulet rullar först och bläddrar när sidan är slut.
+  storlek som du rullar i. Nedåtpil och mellanslag rullar först och bläddrar när sidan är slut. Mushjulet
+  och pekplattan stannar vid sidans slut, och en ny rörelse bläddrar. En rörelse bläddrar aldrig mer än en
+  sida, inte heller när pekplattan glider vidare efteråt (`windows/tests/e2e_rullning.py`).
   Du kan också välja Hela sidan eller Sidbredd. Ctrl och plus eller minus (eller Ctrl och mushjulet)
   zoomar, Ctrl och 0 återställer.
 * **Innehåll** visar bokens innehållsförteckning. **Gå till sida** (PDF) tar bokens egna sidnummer, som
